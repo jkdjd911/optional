@@ -1,0 +1,17 @@
+{
+  "dataset": "/media/disk1/wdh/FlyingChairs/FlyingChairs_release/data",
+  "num_images": 22872,
+  "q_low": 1.0,
+  "q_high": 99.0,
+  "sample_per_image": 4096,
+  "bounds": {
+    "u": {
+      "lo": -45.345394134521484,
+      "hi": 43.05995178222656
+    },
+    "v": {
+      "lo": -48.188682556152344,
+      "hi": 45.61541748046875
+    }
+  }
+}
