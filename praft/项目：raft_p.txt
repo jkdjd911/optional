@@ -1,0 +1,419 @@
+项目：praft
+环境：ema
+跑：
+chairs：1天
+CUDA_VISIBLE_DEVICES=2,3   python -u train.py --name praft3-chairs --stage chairs --validation chairs --gpus 0 1 --num_steps 100000 --batch_size 12 --lr 0.0004 --image_size 368 496 --wdecay 0.0001
+
+CUDA_VISIBLE_DEVICES=2,3 python -u train.py --name praft23-chairs --stage chairs --validation chairs --gpus 0 1 --num_steps 100000 --batch_size 12 --lr 0.0004 --image_size 368 496 --wdecay 0.0001
+
+sintel：1天半
+CUDA_VISIBLE_DEVICES=2,3  nohup python -u train.py --name praft23-things --stage things --validation sintel --restore_ckpt checkpoints/praft10-chairs.pth --gpus 0 1 --num_steps 120000 --batch_size 6 --lr 0.000125 --image_size 400 720 --wdecay 0.0001
+
+CUDA_VISIBLE_DEVICES=2,3 python -u train.py --name praft23-things --stage things --validation sintel --restore_ckpt checkpoints/praft14-chairs.pth --gpus 0 1 --num_steps 120000 --batch_size 6 --lr 0.000125 --image_size 400 720 --wdecay 0.0001
+
+挂起训练：
+nohup bash train_standard.sh &
+
+测试：
+CUDA_VISIBLE_DEVICES=1 python evaluate.py --model=checkpoints/praft-things37.pth --dataset=sintel
+
+raft：	100k chairs
+
+		Validation (clean) EPE: 2.242522, 1px: 0.805828, 3px: 0.927926, 5px: 0.950590
+		Validation (final) EPE: 4.581331, 1px: 0.724628, 3px: 0.878800, 5px: 0.908533
+
+		Validation Chairs EPE: 0.832037
+
+		100k chairs+100k things
+
+		Validation (clean) EPE: 1.640401, 1px: 0.901244, 3px: 0.956205, 5px: 0.968368
+		Validation (final) EPE: 2.860177, 1px: 0.852587, 3px: 0.920161, 5px: 0.938817
+
+		论文结果
+		Validation (clean) EPE:1.43		实际：1.45
+		Validation (final) EPE:2.73
+	
+		5000step：2.94
+
+
+
+raft目录：/home/wdh/optional/raft/RAFT-master/RAFT-master
+	
+praft1
+目的：增加流传播模块，看有无提升1.前一半迭代传播一次
+结果：基本无变化
+	Validation (clean) EPE: 2.317045, 1px: 0.806948, 3px: 0.929230, 5px: 0.951253
+	Validation (final) EPE: 4.634208, 1px: 0.666617, 3px: 0.877746, 5px: 0.910601
+
+	Validation Chairs EPE: 0.833742
+
+	从误差下降结果，iters迭代图效果，loss3个方向分析
+
+
+praft2
+目的：增加流传播模块，看有无提升2.每次迭代传播一次
+结果：变差，flow和net有关，泛化能力无提升
+
+	Validation (clean) EPE: 2.360429, 1px: 0.822272, 3px: 0.924478, 5px: 0.944235
+	Validation (final) EPE: 4.573809, 1px: 0.747617, 3px: 0.878016, 5px: 0.903689
+
+	Validation Chairs EPE: 1.171510
+
+
+praft3
+目的：flownet+循环propagation生成初始光流模式
+结果：泛化能力无提升，本数据集误差下降9%
+	Validation (clean) EPE: 2.263448, 1px: 0.786825, 3px: 0.925509, 5px: 0.949799
+	Validation (final) EPE: 4.790438, 1px: 0.677835, 3px: 0.878035, 5px: 0.909178
+	
+	Validation Chairs EPE: 0.808293
+
+praft4，
+目的：考虑把流传播方式改成gru的，同时更新net和flow，用small-gru
+结果：加了显存，本数据集误差下降1%，泛化能力略微提升
+	Validation (clean) EPE: 2.348344, 1px: 0.794450, 3px: 0.926014, 5px: 0.949287
+	Validation (final) EPE: 4.401432, 1px: 0.731575, 3px: 0.884140, 5px: 0.913002
+
+	Validation Chairs EPE: 0.828874
+
+praft5
+目的：考虑互换fmap1，fmap2不变,等价于扩展fmap1，fmap2不变嘛，性能有无变化
+结果：无用，下降
+
+204坏了
+
+
+praft6：*	（模型，结果）
+目的：1.flow更新corr位置，研究flow更新corr位置会如何；
+	 2.flow加权更新光流
+	 3.作为额外特征输入
+	显存batchsize 12，17*2g
+
+	要不要flowup，要不要循环传播邻居光流
+
+结果：看起来靠谱一点，没有额外输入，可能只会加快收敛
+
+	Validation (final) EPE: 4.801545, 1px: 0.716189, 3px: 0.875527, 5px: 0.904641
+	Validation (clean) EPE: 2.214020, 1px: 0.799987, 3px: 0.927709, 5px: 0.950362
+
+
+	Validation Chairs EPE: 0.791548
+	
+	C+T：比较
+	
+	Validation (clean) EPE: 1.420541, 1px: 0.903736, 3px: 0.957382, 5px: 0.969409
+	Validation (final) EPE: 2.708757, 1px: 0.854993, 3px: 0.920851, 5px: 0.939319
+
+
+praft7
+目的：praft6，flow_p和corr_p迭代几次
+结果：比praft6略差一点点
+
+praft8
+目的：5*5范围传播光流
+结果：显存暴涨阿，batchsize12 20*2g	感觉效果没差
+
+praft9
+目的：fmap1做3*3范围自相关，然后分配权值，
+结果：可不小，batchsize12 19g* 2
+	5000步误差有点大
+
+	self-attention误差比较大；
+	指数函数超出范围，
+	softmax没提升
+
+
+praft10 	 *
+目的：模仿lla-flow的LocalSimilar，用einsum实现光流传播
+结果：相比praft6，减少显存占用，加快运行时间,结果更好一点点
+
+	100k Validation Chairs EPE: 0.781199，9%
+	C+T 没测	部署在praft1	
+						Validation (clean) EPE: 1.411048		1-3%
+						Validation (final) EPE: 2.690767
+
+praft11	
+目的：特征加权，对fmap1，fmap2分别做3*3范围加权处理，生成新的corr，然后继续
+结果：
+	修改：1.additional类加attn，attn——fmap，corr——propagation函数；
+		 2.corr类加两个参数；
+		 3.raft中修改fmap1fmap2；
+
+		加了两个自变量，显存占用加3g?
+
+	光流传播范围：5*5，
+	fmap传播范围：3*3
+	Parameter Count: 6011284
+	C，跑完手收工
+
+
+praft12
+目的：fmap1做3*3范围自相关，然后分配权值,einsum实现
+结果：
+	不同函数实现：sigmoid，relu，。。。
+	1.sigmoid +动态阈值（可学习参数）：超过阈值设1；小于阈值设0	只对k做权重
+				阈值设置自选	 batchsize 10    2 * 22g
+	
+			Validation Chairs EPE: 0.805258
+praft13
+目的：
+	2.sigmoid +动态阈值（可学习参数+平均值）	qkv权重
+
+praft14
+目的：
+	3.gma实现方式，inp或者fmap1提供attn，赋权flow，corr的合成特征
+									batchsize 10    2 * 15g
+
+	C+T跑完：sinte(clean) epe:1.37
+			sintel(final)  epe:2.66
+
+
+
+praft15	prat1上跑
+目的：motion_features_p = self.encoder(flow_p, corr_p)	给flow-p先做attn 和raft比
+	方法：先fmap1生成自相关权重赋给flow，得到flow p；然后对flow p做聚合光流加权
+		原理是让光流更关注相似区域加权flow，从而实现动态选择光流
+结果：C：70k时epe卡在0.9
+
+praft16	praft1 *（复现代码，模型）
+目的：fmap1 qk自滤波，sigmoid激活 weight，修改flow k ，传播光流
+结果：
+	chairs epe： 0.82
+	sinte(clean) epe:1.36
+	sintel(final)  epe:2.69
+
+
+
+praft17	praft 
+目的：离散光流传播，范围7*7，应该从praft6开始修改
+
+	1.新lookup函数：修改corr call函数，获得b，49，h，w		for循环的时间量
+	2.更新光流传播函数：b 49 h w塞回去给光流加权，然后用update -p迭代
+	没有fmap1的attn，之前证明，反作用 praft9，如果想用，请用在光流滤波上
+
+	优点：不加时间，结果上可能略有提升，加较少显存占用 batchsize 12 2 * 14
+
+	C+T
+
+结果：
+
+
+praft18	praft1
+目的：离散光流传播，范围5*5，应该从praft6开始修改，不使用fmap1特征，可能反作用	
+	 for循环查表7*7太慢；5小时5000step 5*5也慢；bc合并实现batchsize 1个 7g代价太大；加在gru还是gru_s代价都很大
+
+	1.新lookup函数：修改corr call函数，获得b，25，h，w	
+	2.全塞update里面
+
+	优点：不加时间，结果上应该有提升，加显存占用	batchsize 12 2 * 18g
+
+	C+T
+
+结果：	
+
+
+praft19 *	praft 	 12/5号 20.07开始	（代码，模型，结果）
+目的：离散光流传播，范围7*7
+结果：
+		C：0.782870
+		C+T：sinte(clean) epe:1.33
+			  sintel(final)  epe:2.62
+
+
+
+
+praft20 *	praft1 	（和praft19共代码，模型，结果）
+目的：离散光流传播，范围5*5
+结果：
+	C：0.794049
+	C+T：
+		sinte(clean) epe:1.34
+		sintel(final)  epe:2.65
+
+
+praft21      praft
+目的：fmap1做自相关滤波，这样就是动态选择自相关光流7*7
+	1.fmap1用qk卷积层自相关，这里用的inp
+	2.sigmoid激活权重
+	3.乘给corr
+		显存占用 2 * 20g	5*5显存占用2*17g  3*3显存占用2*16g，说明这个操作还是占显存的
+结果：C：0.78		占内存，没有明显提升
+	C+T：1.41	
+		2.71
+
+praft22	praft1	**
+目的：praft15，16  7*7范围，自滤波
+结果：C：0.78
+	C+T:1.34
+		2.63
+
+
+
+praft23	praft
+目的：还是希望加上动态自相关方式
+	self-attention：1.fmap1 q,k做attention；2，缩放；3attention加权
+结果：C：0.78
+	C+T:1.43
+
+
+praft24	praft
+目的：残差改替换 + praft23方法
+结果：C：0.78
+	C+T:1.39
+		2.69
+
+
+204又坏了
+
+praft25 praft 01卡
+目的：残差改替换 + 无fmap1版本
+结果：c：0.80
+	C+T：1.48		2.70
+
+
+praft26 praft1 23卡
+目的：残差改替换 + fmap1版本 +praft21方法（sigmoid） +7
+结果：
+	c：1.38
+	C+T：2.67
+
+
+praft27 praft
+目的：残差改替换，滤波器7*7
+结果：1.37 2.69
+
+
+praft28	praft
+目的：	7*7，无动态，无参差，滤波器
+结果：c：1.36
+	C+T：2.62
+
+praft29	praft	1
+目的：	7*7，无动态，残差，滤波器
+结果：c：1.38
+	C+T：2.67
+
+praft30	praft
+目的：	7*7，无动态，无参差，邻域传播
+结果：0.80
+	1.42，2.69
+
+praft31	praft1
+目的：	7*7，无动态，残差，邻域传播
+结果：0.80
+		1.38
+		2.67
+
+
+
+praft32	praft
+目的：	7*7，动态，无参差，邻域传播
+结果：
+
+praft33	praft1
+目的：	7*7，动态，残差，邻域传播
+结果：
+
+praft34	praft
+目的：praft32和praft22组合
+	动态替换邻域+动态残差滤波
+
+结果：0.765
+	1.398
+	2.633
+	不太好
+
+
+praft35	praft
+目的：praft33和praft22组合
+	动态残差邻域+动态残差滤波
+结果
+
+0.758	1.386
+2.678
+
+praft36	praft
+目的：praft31和praft22组合
+	动态残差邻域+动态残差滤波
+
+
+结果：
+1.400
+2.660
+
+
+praft37	praft
+目的：praft33和praft22组合，gamma=0版本
+结果：
+C：0.765
+
+C+T：
+1.365
+2.673
+
+C+T+_S：
+
+praft38 praft
+目的：动态残差+动态自相关
+结果
+
+
+raftsmall  sintel     training：2.13，3.28；test：3.51，4.50；
+		kitti       trianing	7.49，25.27
+
+praft39 praft2
+目的：raft r平方+ 动态邻域 r平方  /输入flow改成 聚合光流，
+结果：
+
+praft40 praft2
+目的：raft r平方+ 动态邻域 r平方  /输入flow，
+结果：	C:0.87
+		C+T：1.49   2.88
+
+praft41 praft2
+目的：raft r平方+ 动态邻域 r平方  /输入flow，concat
+结果：
+
+
+
+Validation (clean) EPE: 1.344851, 1px: 0.905636, 3px: 0.958063, 5px: 0.969793
+Validation (final) EPE: 2.682516, 1px: 0.854718, 3px: 0.920131, 5px: 0.938891
+
+
+
+
+现有可用工作：praft6-邻居光流传播
+		      praft10-einsum局部光流传播
+		      praft16-einsum局部光流传播（消融）
+                      praft19-7*7邻居光流传播（1个单独工作，已备份）
+	              praft20-5*5邻居光流传播（消融）
+		      praft22-7*7einsum局部自相关光流传播(1个单独工作，已备份）
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 输出：5通道
+		z0：α=σ(z0)/2；接着取  β=(1−2α)sign(b)
+		z1，z2：特征值μ1=g(z1),μ2=g(z2)
+			单位特征向量 v1=(z3,z4)⊤/∥(z3,z4)∥
+			本征分解组成 D
+
+PDE 就是一个“逐步扩散”的物理方程；
+
+D 决定扩散的方向/强度（避免跨物体污染）；
+
+α、β 决定迭代的步长和稳定性；
+
+最后通过多步迭代，把稀疏流补全成稠密流。
+
